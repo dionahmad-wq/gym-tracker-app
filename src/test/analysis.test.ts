@@ -47,7 +47,8 @@ describe('Scoring-Bausteine', () => {
   it('Progression & Benchmark', () => {
     expect(progressionScore(10)).toBe(1);
     expect(progressionScore(-10)).toBe(-1);
-    expect(progressionScore(2.5)).toBe(0.5);
+    expect(progressionScore(0)).toBeLessThan(0);
+    expect(progressionScore(5.75)).toBeCloseTo(0.5);
     expect(benchmarkScore(1.0, 1.0)).toBe(0);
     expect(benchmarkScore(0.5, 1.0)).toBe(-1);
     expect(benchmarkScore(1, 0)).toBe(0);

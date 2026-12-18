@@ -1,0 +1,90 @@
+import type { FoodItem, Recipe } from '../types';
+
+const f = (
+  id: string,
+  name: string,
+  kcal: number,
+  protein: number,
+  carbs: number,
+  fat: number,
+  defaultServing: number,
+  unit: 'g' | 'ml' = 'g',
+  favorite = false,
+): FoodItem => ({ id, name, per100: { kcal, protein, carbs, fat }, unit, defaultServing, favorite, custom: false });
+
+/** Nährwerte je 100 g/ml (Richtwerte, gerundet) */
+export const SEED_FOODS: FoodItem[] = [
+  f('haferflocken', 'Haferflocken (zart)', 372, 13.5, 58.7, 7.0, 80, 'g', true),
+  f('magerquark', 'Magerquark', 67, 12.0, 4.0, 0.3, 250, 'g', true),
+  f('skyr', 'Skyr natur', 63, 11.0, 4.0, 0.2, 150),
+  f('milch_15', 'Milch 1,5 %', 47, 3.4, 4.8, 1.5, 250, 'ml', true),
+  f('ei', 'Ei (Größe M)', 155, 13.0, 1.1, 11.0, 60),
+  f('vollkornbrot', 'Vollkornbrot', 214, 7.5, 38.0, 1.6, 50),
+  f('broetchen', 'Weizenbrötchen', 270, 9.0, 53.0, 1.5, 60),
+  f('banane', 'Banane', 93, 1.1, 20.0, 0.2, 120, 'g', true),
+  f('apfel', 'Apfel', 54, 0.3, 12.0, 0.1, 150),
+  f('heidelbeeren', 'Heidelbeeren (TK)', 42, 0.7, 7.4, 0.6, 100),
+  f('erdnussbutter', 'Erdnussmus', 610, 26.0, 13.0, 49.0, 20),
+  f('whey', 'Whey Protein (Vanille)', 375, 75.0, 8.0, 5.0, 30, 'g', true),
+  f('haehnchen', 'Hähnchenbrustfilet (roh)', 107, 23.5, 0.0, 1.2, 200, 'g', true),
+  f('pute', 'Putenbrust Aufschnitt', 104, 21.0, 1.0, 1.5, 50),
+  f('rinderhack', 'Rinderhackfleisch 5 %', 125, 21.0, 0.0, 5.0, 150),
+  f('lachs', 'Lachsfilet (roh)', 202, 20.0, 0.0, 13.6, 125),
+  f('thunfisch', 'Thunfisch im eigenen Saft', 110, 25.0, 0.0, 1.0, 130),
+  f('reis', 'Basmatireis (roh)', 352, 8.0, 77.0, 0.6, 80, 'g', true),
+  f('nudeln', 'Vollkornnudeln (roh)', 350, 13.0, 64.0, 2.5, 100),
+  f('kartoffeln', 'Kartoffeln', 72, 2.0, 15.0, 0.1, 300),
+  f('suesskartoffel', 'Süßkartoffel', 86, 1.6, 20.0, 0.1, 250),
+  f('brokkoli', 'Brokkoli', 34, 2.8, 2.7, 0.4, 200),
+  f('paprika', 'Paprika rot', 31, 1.0, 6.0, 0.3, 150),
+  f('tomaten', 'Tomaten', 18, 0.9, 2.6, 0.2, 150),
+  f('gurke', 'Salatgurke', 15, 0.6, 2.2, 0.1, 150),
+  f('linsen', 'Rote Linsen (roh)', 340, 24.0, 50.0, 1.5, 70),
+  f('kidneybohnen', 'Kidneybohnen (Dose, abgetropft)', 105, 7.5, 14.0, 0.5, 125),
+  f('tofu', 'Tofu natur', 125, 13.0, 1.5, 7.5, 200),
+  f('olivenoel', 'Olivenöl', 884, 0.0, 0.0, 100.0, 10, 'ml'),
+  f('mandeln', 'Mandeln', 600, 21.0, 6.0, 52.0, 30),
+  f('kaese_light', 'Gouda 30 % Fett i. Tr.', 270, 30.0, 0.0, 16.0, 30),
+  f('mozzarella_light', 'Mozzarella light', 160, 19.0, 1.0, 9.0, 125),
+  f('huettenkaese', 'Hüttenkäse', 98, 12.5, 2.6, 4.3, 200),
+  f('joghurt_15', 'Naturjoghurt 1,5 %', 50, 4.0, 5.0, 1.5, 150),
+  f('reiswaffeln', 'Reiswaffeln', 387, 8.0, 81.0, 3.0, 20),
+  f('honig', 'Honig', 304, 0.3, 82.0, 0.0, 15),
+  f('wraps', 'Weizen-Wrap', 300, 8.5, 50.0, 7.0, 60),
+  f('dunkle_schoko', 'Zartbitterschokolade 70 %', 580, 8.0, 34.0, 43.0, 20),
+];
+
+export const SEED_RECIPES: Recipe[] = [
+  {
+    id: 'rezept_oats',
+    name: 'Protein-Oats',
+    favorite: true,
+    items: [
+      { foodId: 'haferflocken', amount: 80 },
+      { foodId: 'milch_15', amount: 250 },
+      { foodId: 'whey', amount: 30 },
+      { foodId: 'banane', amount: 120 },
+    ],
+  },
+  {
+    id: 'rezept_reis_haehnchen',
+    name: 'Hähnchen, Reis & Brokkoli',
+    favorite: true,
+    items: [
+      { foodId: 'haehnchen', amount: 200 },
+      { foodId: 'reis', amount: 90 },
+      { foodId: 'brokkoli', amount: 200 },
+      { foodId: 'olivenoel', amount: 10 },
+    ],
+  },
+  {
+    id: 'rezept_quark',
+    name: 'Quark mit Beeren',
+    favorite: false,
+    items: [
+      { foodId: 'magerquark', amount: 250 },
+      { foodId: 'heidelbeeren', amount: 100 },
+      { foodId: 'honig', amount: 10 },
+    ],
+  },
+];

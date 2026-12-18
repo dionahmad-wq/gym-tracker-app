@@ -6,6 +6,12 @@ export function fmt(n: number | null | undefined, digits = 1): string {
   return nf(digits).format(n);
 }
 
+/** feste Nachkommastellen, z. B. Körpergewicht "83,0" */
+export function fmtFixed(n: number | null | undefined, digits = 1): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return '–';
+  return new Intl.NumberFormat('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
+}
+
 export function fmtInt(n: number | null | undefined): string {
   return fmt(n === null || n === undefined ? n : Math.round(n), 0);
 }

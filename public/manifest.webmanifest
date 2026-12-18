@@ -1,0 +1,10 @@
+{
+  "name": "Trainingslog",
+  "short_name": "Trainingslog",
+  "start_url": "./#/heute",
+  "display": "standalone",
+  "background_color": "#0B0D10",
+  "theme_color": "#0B0D10",
+  "lang": "de",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

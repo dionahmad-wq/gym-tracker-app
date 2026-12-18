@@ -46,9 +46,9 @@ export function volumeScore(weeklySets: number, [min, max]: [number, number]): n
   return 0.5;
 }
 
-/** Progression: +5 % e1RM in ~4 Wochen ≙ +1 */
+/** Progression: +10 % e1RM zwischen den Fensterhälften ≙ +1, Stagnation ≙ −0,3 */
 export function progressionScore(pct: number): number {
-  return clamp(pct / 5, -1, 1);
+  return clamp((pct - 1.5) / 8.5, -1, 1);
 }
 
 export function benchmarkScore(ratioBW: number, standard: number): number {
@@ -286,7 +286,9 @@ function makeRatio(
 }
 
 export function strengthsAndWeaknesses(report: StrengthWeaknessReport) {
-  const sorted = [...report.muscles].sort((a, b) => a.finalScore - b.finalScore);
+  const sorted = [...report.muscles]
+    .filter((m) => !INDIRECT_ONLY.includes(m.muscle) || m.source !== 'daten')
+    .sort((a, b) => a.finalScore - b.finalScore);
   return {
     weaknesses: sorted.filter((m) => m.kind === 'schwaeche'),
     strengths: sorted.filter((m) => m.kind === 'staerke').reverse(),
