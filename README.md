@@ -1,32 +1,61 @@
-# React + TypeScript + Vite
+# Trainingslog – Gym-Tracker
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Offline-first Web-App für Krafttraining und Ernährung: Workout-Logger mit PR-Erkennung, Stärken-/Schwächen-Analyse,
+Plan-Generator inkl. Anfänger-Fokus-Modus, Kalorien-/Makro-Rechner mit Rechenweg und Ernährungstagebuch.
+Mobile-first für das Gym, mit Sidebar auf dem Desktop. UI komplett auf Deutsch.
 
-Currently, two official plugins are available:
+## Schnellstart
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Voraussetzung: Node.js ≥ 20.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # Unit-Tests (Vitest)
+npm run build      # Typecheck + Produktions-Build nach dist/
+npm run preview    # Build lokal ausliefern (inkl. Offline-Service-Worker)
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Beim ersten Start werden realistische Demo-Daten geladen (8 Wochen Training, 14 Tage Ernährung).
+Unter **Profil → Daten & Sync** lassen sie sich mit einem Klick zurücksetzen oder komplett leeren.
+
+## Funktionen
+
+| Bereich | Inhalt |
+|---|---|
+| **Heute** | Nächstes geplantes Training, Kalorien/Makros/Wasser, Tagesgewicht, Fortschritts-Grafiken (Gewicht, Kalorien-Adherence, Volumen, e1RM, Frequenz), Wochen-Check-in mit Kalorien-Anpassungsvorschlag |
+| **Training** | Live-Workout (Satz · Vorher · kg · Wdh · RIR · Check), Pausen-Timer, PR-Erkennung, Progressionsvorschlag, Verlauf, Übungsdatenbank (50 Übungen + eigene), Stärken-/Schwächen-Analyse mit Radar, Volumen-Balken, Ratios, Benchmarks und manueller Einschätzung |
+| **Pläne** | Anfänger-Fokus-Modus, Plan-Generator (Split + Schwächen/Stärken + Tage + Zeitbudget), 6 Split-Vorlagen, eigener Split-Editor, voll editierbare Pläne |
+| **Ernährung** | Mahlzeiten, Lebensmittelsuche, Favoriten, eigene Lebensmittel, Rezepte, Tag/Mahlzeit duplizieren, Wasser, Tagesnotiz |
+| **Profil** | Körperdaten, BMR (Mifflin-St Jeor bzw. Katch-McArdle), TDEE, Ziel-kcal, Makros mit Rechenweg, Ziel-Roadmap, Backup/Import, Cloud-Sync |
+
+## Architektur
+
+Siehe [ARCHITECTURE.md](./ARCHITECTURE.md). Kurz:
+
+- **React 19 + Vite + TypeScript**, Tailwind CSS v4, Lucide Icons, Recharts
+- **Zustand**-Store → `AppRepository` → `StorageAdapter` (IndexedDB, Fallback LocalStorage/Memory)
+- Reine Berechnungslogik in `src/lib/calc/*`, getestet in `src/test/*`
+- Cloud-Sync vorbereitet über `SyncProvider` (generischer REST-Endpunkt oder Supabase/PostgREST)
+
+### Supabase-Sync einrichten (optional)
+
+```sql
+create table app_state (
+  id text primary key,
+  data jsonb not null,
+  updated_at timestamptz default now()
+);
+```
+
+Dann unter **Profil → Daten & Sync** Projekt-URL und Anon-Key eintragen. Der Key bleibt lokal und wird nicht exportiert.
+Für den produktiven Einsatz sollten Row-Level-Security und eine Anmeldung ergänzt werden.
+
+## Berechnungsgrundlagen
+
+- **BMR:** Mifflin-St Jeor; bei angegebenem Körperfett Katch-McArdle
+- **TDEE:** BMR × NEAT-Faktor (1,2–1,6) + Training ((5 − 1) MET × kg × h × Tage ÷ 7)
+- **Ziel:** Muskelaufbau +10 %, Rekomposition −5 %, Abnehmen −20 % (max. 1 % KG/Woche), Kraft +5 %
+- **Makros:** Protein 1,6–2,2 g/kg, Fett ≥ 0,8 g/kg bzw. 25 % der kcal, Rest Kohlenhydrate
+- **e1RM:** Epley, Wiederholungen + RIR, gedeckelt bei 15
+- **Stärken/Schwächen:** gewichteter Score aus Volumen vs. Richtwert, e1RM-Entwicklung (8 Wochen) und Kraftstandards, korrigiert um Antagonisten-Verhältnisse; manuelle Einschätzung hat wahlweise Vorrang oder wird kombiniert
