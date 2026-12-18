@@ -19,6 +19,15 @@ npm run preview    # Build lokal ausliefern (inkl. Offline-Service-Worker)
 Beim ersten Start werden realistische Demo-Daten geladen (8 Wochen Training, 14 Tage Ernährung).
 Unter **Profil → Daten & Sync** lassen sie sich mit einem Klick zurücksetzen oder komplett leeren.
 
+## Online nutzen (GitHub Pages)
+
+Jeder Push auf `main` testet, baut und veröffentlicht die App automatisch
+(`.github/workflows/deploy.yml`) unter **https://dionahmad-wq.github.io/gym-tracker-app/**.
+
+Einmalig nötig: im Repo unter **Settings → Pages → Source** „GitHub Actions“ auswählen.
+Auf dem Handy die Adresse öffnen und „Zum Home-Bildschirm hinzufügen“ – danach läuft die App auch offline.
+Die Daten bleiben auf dem jeweiligen Gerät (Backup über Profil → Daten & Sync).
+
 ## Funktionen
 
 | Bereich | Inhalt |
