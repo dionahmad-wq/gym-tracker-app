@@ -108,3 +108,45 @@ describe('Plan-Generator mit Stärken/Schwächen', () => {
     expect(p.days[0].exercises[0].exerciseId).toBe('dips');
   });
 });
+
+describe('Übungsanzahl pro Einheit', () => {
+  const dayOptions: Weekday[][] = [[1, 4], [0, 2, 4], [0, 2, 4, 5], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5]];
+  const minuteOptions = [45, 60, 75, 90, 120];
+
+  it('Anfänger-Modus: nie mehr als 6 Übungen, nie weniger als 3', () => {
+    for (const availableDays of dayOptions)
+      for (const sessionMinutes of minuteOptions)
+        for (const focusAreas of [[], ['brust', 'beine_po'], ['brust', 'ruecken', 'schultern', 'arme', 'beine_po', 'core']] as const)
+          for (const experience of ['anfaenger', 'wiedereinsteiger'] as const) {
+            const p = generateBeginnerPlan({ experience, goal: 'muskelaufbau', focusAreas: [...focusAreas], availableDays, sessionMinutes, exercises: SEED_EXERCISES });
+            for (const d of p.days) {
+              expect(d.exercises.length).toBeLessThanOrEqual(sessionMinutes <= 45 ? 5 : 6);
+              expect(d.exercises.length).toBeGreaterThanOrEqual(3);
+              expect(estimateDayMinutes(d.exercises)).toBeLessThanOrEqual(sessionMinutes);
+            }
+          }
+  });
+
+  it('Generator: alle Splits nie mehr als 8 Übungen, Fokus bleibt drin', () => {
+    for (const split of BUILTIN_SPLITS)
+      for (const sessionMinutes of minuteOptions) {
+        const p = generatePlan({
+          split, weekdays: [0, 2, 4, 5], goal: 'muskelaufbau', experience: 'fortgeschritten', sessionMinutes,
+          focus: ['brust_oben', 'hamstrings', 'lat', 'schultern_seite'], maintain: ['bizeps'], exercises: SEED_EXERCISES,
+        });
+        for (const d of p.days) {
+          expect(d.exercises.length).toBeLessThanOrEqual(8);
+          expect(estimateDayMinutes(d.exercises)).toBeLessThanOrEqual(sessionMinutes);
+          // Übungen behalten sinnvolles Volumen statt 2er-Sätzen überall
+          const avgSets = d.exercises.reduce((a, e) => a + e.sets, 0) / d.exercises.length;
+          expect(avgSets).toBeGreaterThanOrEqual(2.5);
+        }
+        expect(p.days.some((d) => d.exercises.some((e) => e.priority === 'fokus'))).toBe(true);
+      }
+  });
+
+  it('Ganzkörper 75 min mit 2 Fokus-Bereichen: höchstens 6 statt vorher 11–12', () => {
+    const p = generateBeginnerPlan({ experience: 'anfaenger', goal: 'muskelaufbau', focusAreas: ['brust', 'beine_po'], availableDays: [0, 2, 4], sessionMinutes: 75, exercises: SEED_EXERCISES });
+    expect(Math.max(...p.days.map((d) => d.exercises.length))).toBeLessThanOrEqual(6);
+  });
+});

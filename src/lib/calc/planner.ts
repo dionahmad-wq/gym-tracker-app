@@ -240,10 +240,14 @@ export function generatePlan(opts: GenerateOptions): TrainingPlan {
   const days: PlanDay[] = assigned.map(({ item: sd, weekday }, idx) => {
     const used = new Set<string>();
     const list: PlanExercise[] = [];
+    /** Wichtigkeit je Übung (kleiner = wichtiger) – bestimmt, was bei Platzmangel zuerst entfällt */
+    const rank = new Map<string, number>();
 
     // feste Übungen aus eigenem Split übernehmen
     for (const fx of sd.exercises) {
-      list.push({ ...fx, id: uid('pe_') });
+      const pe = { ...fx, id: uid('pe_') };
+      list.push(pe);
+      rank.set(pe.id, 0);
       used.add(fx.exerciseId);
     }
     const covered = new Set(
@@ -273,8 +277,11 @@ export function generatePlan(opts: GenerateOptions): TrainingPlan {
         if (isFocus) sets += 1;
         if (isMaintain) sets = Math.max(2, sets - 1);
         if (i > 0) sets = Math.max(2, sets - 1);
+        const id = uid('pe_');
+        // Fokus (1. Übung) > große Muskeln > kleine Muskeln > 2. Fokus-Übung > Erhalt
+        rank.set(id, isMaintain ? 5 : i > 0 ? 4 : isFocus ? 1 : LARGE.includes(m) ? 2 : 3);
         list.push({
-          id: uid('pe_'),
+          id,
           exerciseId: pick.id,
           sets,
           repMin: pr.repMin,
@@ -289,12 +296,15 @@ export function generatePlan(opts: GenerateOptions): TrainingPlan {
       }
     }
 
+    const mech = (pe: PlanExercise) => (exercises.find((e) => e.id === pe.exerciseId)?.mechanic === 'compound' ? 0 : 1);
+    fitToTimeBudget(list, opts.sessionMinutes, {
+      maxExercises: maxExercisesPerDay(experience, opts.sessionMinutes),
+      rank: (pe) => (rank.get(pe.id) ?? 3) + mech(pe) * 0.5,
+    });
+
     // Compounds vor Isolation, Fokus zuerst
     const prio = { fokus: 0, normal: 1, erhalt: 2 } as const;
-    const mech = (pe: PlanExercise) => (exercises.find((e) => e.id === pe.exerciseId)?.mechanic === 'compound' ? 0 : 1);
     list.sort((a, b) => mech(a) - mech(b) || prio[a.priority ?? 'normal'] - prio[b.priority ?? 'normal']);
-
-    fitToTimeBudget(list, opts.sessionMinutes);
 
     const dayName = assigned.filter((x) => x.item.id === sd.id).length > 1 && split.days.length < assigned.length
       ? `${sd.name} (${Math.floor(idx / split.days.length) + 1})`
@@ -305,6 +315,7 @@ export function generatePlan(opts: GenerateOptions): TrainingPlan {
   rationale.push(`Split: ${split.name} auf ${weekdays.map((w) => WEEKDAYS_SHORT[w]).join(', ')}.`);
   if (focus.length) rationale.push(`Priorität (mehr Sätze, zu Beginn der Einheit): ${focus.map((m) => MUSCLE_LABEL[m]).join(', ')}.`);
   if (maintainSet.size) rationale.push(`Erhaltungsvolumen für Stärken: ${[...maintainSet].map((m) => MUSCLE_LABEL[m]).join(', ')}.`);
+  rationale.push(`Höchstens ${maxExercisesPerDay(experience, opts.sessionMinutes)} Übungen pro Einheit – lieber weniger Übungen mit genug Sätzen.`);
   const p = prescription(goal, 'compound', experience);
   rationale.push(`Grundübungen ${p.repMin}–${p.repMax} Wdh. mit ${p.rir} RIR; steigern, sobald alle Sätze die obere Wdh.-Zahl erreichen.`);
   if (opts.extraRationale) rationale.push(...opts.extraRationale);
@@ -328,25 +339,49 @@ function isRelatedDay(muscle: MuscleGroup, dayMuscles: MuscleGroup[]): boolean {
   return dayMuscles.filter((m) => group.includes(m)).length >= 2;
 }
 
-/** Entfernt bzw. kürzt die niedrigste Priorität, bis die Einheit ins Zeitbudget passt. */
-export function fitToTimeBudget(list: PlanExercise[], minutes: number): void {
-  const prioRank = { erhalt: 0, normal: 1, fokus: 2 } as const;
-  let guard = 100;
+/** Obergrenze an Übungen pro Einheit – mehr ist für Regeneration und Fokus kontraproduktiv. */
+export function maxExercisesPerDay(experience: Experience, minutes: number): number {
+  const base = experience === 'fortgeschritten' ? 8 : 6;
+  if (minutes <= 45) return Math.min(base, 5);
+  if (minutes <= 60) return Math.min(base, experience === 'fortgeschritten' ? 7 : 6);
+  return base;
+}
+
+export const MIN_EXERCISES_PER_DAY = 3;
+
+/**
+ * Hält Übungsanzahl und Zeitbudget ein. Reihenfolge:
+ * 1. unwichtigste Übungen entfernen, bis die Obergrenze erreicht ist,
+ * 2. bei Zeitüberschreitung weitere unwichtige Übungen entfernen (nicht unter 3),
+ * 3. erst dann Sätze kürzen (nicht unter 2).
+ * So entstehen wenige Übungen mit ausreichend Sätzen statt vieler Übungen mit je 2 Sätzen.
+ */
+export function fitToTimeBudget(
+  list: PlanExercise[],
+  minutes: number,
+  opts: { maxExercises?: number; rank?: (pe: PlanExercise) => number } = {},
+): void {
+  const prioRank = { fokus: 1, normal: 2, erhalt: 3 } as const;
+  const rankOf = opts.rank ?? ((pe: PlanExercise) => prioRank[pe.priority ?? 'normal']);
+  const removeWorst = () => {
+    let worst = 0;
+    list.forEach((e, i) => {
+      if (rankOf(e) > rankOf(list[worst]) || (rankOf(e) === rankOf(list[worst]) && i > worst)) worst = i;
+    });
+    list.splice(worst, 1);
+  };
+  const max = opts.maxExercises ?? Infinity;
+  while (list.length > max) removeWorst();
+
+  let guard = 200;
   while (estimateDayMinutes(list) > minutes && guard-- > 0) {
-    // zuerst Sätze reduzieren (nicht unter 2), niedrigste Priorität vom Ende her
-    const reducible = [...list]
-      .map((e, i) => ({ e, i }))
-      .filter(({ e }) => e.sets > 2)
-      .sort((a, b) => prioRank[a.e.priority ?? 'normal'] - prioRank[b.e.priority ?? 'normal'] || b.i - a.i);
-    if (reducible.length) {
-      reducible[0].e.sets -= 1;
+    if (list.length > MIN_EXERCISES_PER_DAY) {
+      removeWorst();
       continue;
     }
-    if (list.length <= 2) break;
-    const removable = [...list]
-      .map((e, i) => ({ e, i }))
-      .sort((a, b) => prioRank[a.e.priority ?? 'normal'] - prioRank[b.e.priority ?? 'normal'] || b.i - a.i);
-    list.splice(removable[0].i, 1);
+    const reducible = list.filter((e) => e.sets > 2).sort((a, b) => rankOf(b) - rankOf(a));
+    if (!reducible.length) break;
+    reducible[0].sets -= 1;
   }
 }
 
